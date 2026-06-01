@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AmbuAlert</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #1a1a2e; color: white; }
+
+        /* LOGIN PAGE */
+        #login-page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+        }
+        #login-page h1 { font-size: 2.5rem; color: #e94560; margin-bottom: 10px; }
+        #login-page p { color: #aaa; margin-bottom: 30px; font-size: 1rem; }
+        .login-box {
+            background: #16213e;
+            padding: 40px;
+            border-radius: 12px;
+            border: 1px solid #e94560;
+            width: 350px;
+        }
+        .login-box input, .login-box select {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            background: #0f3460;
+            border: 1px solid #e94560;
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+        }
+        .login-box button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background: #e94560;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .login-box button:hover { background: #c73652; }
+
+        /* MAIN APP */
+        #app-page { display: none; height: 100vh; flex-direction: column; }
+        #navbar {
+            background: #16213e;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #e94560;
+        }
+        #navbar h2 { color: #e94560; font-size: 1.3rem; }
+        #user-info { color: #aaa; font-size: 0.9rem; }
+        #logout-btn {
+            background: #e94560;
+            border: none;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        #map { flex: 1; width: 100%; }
+
+        /* EMERGENCY PANEL */
+        #emergency-panel {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #16213e;
+            border: 2px solid #e94560;
+            border-radius: 12px;
+            padding: 15px 25px;
+            z-index: 1000;
+            text-align: center;
+        }
+        #emergency-panel input {
+            padding: 8px;
+            margin: 5px;
+            background: #0f3460;
+            border: 1px solid #e94560;
+            border-radius: 6px;
+            color: white;
+            width: 200px;
+        }
+        #start-emergency {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            margin: 5px;
+        }
+        #stop-emergency {
+            background: #555;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin: 5px;
+        }
+
+        /* ALERT BANNER */
+        #alert-banner {
+            display: none;
+            position: fixed;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #e94560;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            z-index: 2000;
+            text-align: center;
+            animation: pulse 1s infinite;
+            min-width: 300px;
+        }
+        @keyframes pulse {
+            0%   { opacity: 1;    transform: translateX(-50%) scale(1);    }
+            50%  { opacity: 0.85; transform: translateX(-50%) scale(1.02); }
+            100% { opacity: 1;    transform: translateX(-50%) scale(1);    }
+        }
+
+        /* STATUS MESSAGE */
+        #status-msg {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(22, 33, 62, 0.95);
+            color: #aaa;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            z-index: 1000;
+            border: 1px solid #444;
+        }
+
+        /* AMBULANCE INFO BOX */
+        #amb-info {
+            display: none;
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background: rgba(22, 33, 62, 0.95);
+            border: 1px solid #e94560;
+            border-radius: 10px;
+            padding: 12px 18px;
+            z-index: 1000;
+            font-size: 0.9rem;
+            min-width: 200px;
+        }
+        #amb-info p { margin: 4px 0; }
+
+        /* TEST MODE BUTTON */
+        #test-btn-container {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+        }
+        #test-btn {
+            background: #ff9800;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+<div id="login-page">
+    <h1>🚑 AmbuAlert</h1>
+    <p>Emergency Vehicle Alert System</p>
+    <div class="login-box">
+        <select id="role-select">
+            <option value="">-- Select Your Role --</option>
+            <option value="driver">Regular Driver</option>
+            <option value="ambulance">Ambulance Operator</option>
+            <option value="admin">Admin</option>
+        </select>
+        <input type="text"     id="username" placeholder="Enter your ID"  />
+        <input type="password" id="password" placeholder="Enter password" />
+        <button onclick="login()">Login</button>
+    </div>
+</div>
+
+<div id="app-page">
+
+    <div id="navbar">
+        <h2>🚑 AmbuAlert</h2>
+        <span id="user-info"></span>
+        <button id="logout-btn" onclick="logout()">Logout</button>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="emergency-panel">
+        <p style="margin-bottom:10px; color:#e94560; font-weight:bold;">
+            🚑 Emergency Control Panel
+        </p>
+        <input type="text" id="destination"
+               placeholder="Enter destination (e.g. AIIMS Bhopal)" />
+        <br/>
+        <button id="start-emergency" onclick="startEmergency()">
+            🚨 Start Emergency Route
+        </button>
+        <button id="stop-emergency" onclick="stopEmergency()">
+            ⛔ Stop
+        </button>
+    </div>
+
+    <div id="test-btn-container">
+        <button id="test-btn" onclick="toggleTestMode()">
+            🧪 Enable Test Mode
+        </button>
+    </div>
+
+    <div id="alert-banner">
+         🚑 AMBULANCE APPROACHING! Please give way!
+        <div id="distance-display"
+             style="font-size:0.9rem; margin-top:5px; font-weight:normal;">
+        </div>
+        <div id="alert-reason"
+             style="font-size:0.8rem; margin-top:3px;
+                    font-weight:normal; color:#ffdddd;">
+        </div>
+    </div>
+
+    <div id="amb-info">
+        <p style="color:#e94560; font-weight:bold;">🚑 Active Emergency</p>
+        <p id="amb-destination">📍 Destination: --</p>
+        <p id="amb-speed-display">💨 Speed: --</p>
+        <p id="amb-heading-display">🧭 Heading: --</p>
+    </div>
+
+    <div id="status-msg"></div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+
+const users = {
+    'ambulance': { password: 'ambu123',  role: 'ambulance' },
+    'driver1':   { password: 'drive123', role: 'driver'    },
+    'admin':     { password: 'admin123', role: 'admin'     }
+};
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+let currentUser      = null;
+let currentRole      = null;
+let map              = null;
+let ambulanceMarker  = null;
+let alertCircle      = null;
+let routeLine        = null;
+let socket           = null;
+let emergencyActive  = false;
+let locationInterval = null;
+let testMode         = false;
+
+// Driver metrics tracking state
+let userSpeed           = 0;
+let userHeading         = null; 
+let lastUserPosition    = null;
+let lastUserTime        = null;
+let stationaryStartTime = null;
+let stationaryStartPos  = null;
+
+// Route tracking geometry arrays
+let routeCoords = [];
+
+const BHOPAL = { lat: 23.2599, lng: 77.4126 };
+
+// ════════════════════════════════════════════════
+//  LOGIN MANAGEMENT SYSTEM
+// ════════════════════════════════════════════════
+function login() {
+    const role     = document.getElementById('role-select').value;
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+
+    if (!role || !username || !password) {
+        alert('Please fill all fields!');
+        return;
+    }
+
+    const user = users[username];
+    if (!user || user.password !== password || user.role !== role) {
+        alert('Invalid credentials!\n\nUse:\nambulance / ambu123\ndriver1 / drive123\nadmin / admin123');
+        return;
+    }
+
+    currentUser = username;
+    currentRole = role;
+
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('app-page').style.display   = 'flex';
+    document.getElementById('user-info').textContent    = `👤 ${username} (${role})`;
+
+    initMap();
+    initSocket();
+
+    if (role === 'ambulance') {
+        document.getElementById('emergency-panel').style.display = 'block';
+    }
+}
+
+function logout() {
+    if (emergencyActive) stopEmergency();
+    currentUser = null;
+    currentRole = null;
+    testMode    = false;
+
+    document.getElementById('login-page').style.display      = 'flex';
+    document.getElementById('app-page').style.display        = 'none';
+    document.getElementById('emergency-panel').style.display = 'none';
+    document.getElementById('amb-info').style.display        = 'none';
+    document.getElementById('test-btn-container').style.display = 'none';
+
+    if (map)    { map.remove();        map    = null; }
+    if (socket) { socket.disconnect(); socket = null; }
+    routeCoords = [];
+}
+
+// ════════════════════════════════════════════════
+//  LEAFLET VISUAL MAP INITIALIZATION
+// ════════════════════════════════════════════════
+function initMap() {
+    map = L.map('map').setView([BHOPAL.lat, BHOPAL.lng], 14);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    if (currentRole === 'driver') {
+        document.getElementById('test-btn-container').style.display = 'block';
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition((pos) => {
+                const driverIcon = L.divIcon({
+                    html: '🚗', className: '',
+                    iconSize: [25, 25], iconAnchor: [12, 12]
+                });
+                L.marker(
+                    [pos.coords.latitude, pos.coords.longitude],
+                    { icon: driverIcon }
+                ).addTo(map).bindPopup('📍 Your Location');
+            });
+        }
+    }
+}
+
+// ════════════════════════════════════════════════
+//  SOCKET COMMUNICATION AND FILTER GATEWAYS
+// ════════════════════════════════════════════════
+function initSocket() {
+    socket = io();
+
+    // Listen for incoming ambulance updates broadcasted by server
+    socket.on('ambulance-update', (data) => {
+        updateAmbulanceOnMap(data);
+
+        if (currentRole !== 'driver') return;
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition((pos) => {
+
+                const userLat  = pos.coords.latitude;
+                const userLng  = pos.coords.longitude;
+                const accuracy = pos.coords.accuracy;
+
+                // Process internal driver speed + direction heading calculations
+                updateUserMetrics(userLat, userLng);
+
+                // Compute standard haversine distance
+                const dist = calculateDistance(
+                    userLat, userLng, data.lat, data.lng
+                );
+
+                // Ignore logic checks if vehicle distance exceeds a broad 1km threshold
+                if (dist > 1000 && !testMode) return;
+
+                if (!testMode) {
+                    // ── LAYER 1: Building / Parked / Jam Validation Check ──
+                    const layer1 = checkLayer1(userLat, userLng, accuracy);
+                    if (layer1 === 'skip') {
+                        showStatusMessage('🏠 Not on active road segment — Alert ignored.');
+                        return;
+                    }
+
+                    // ── LAYER 2: Position Vector Check (Ahead vs Behind) ──
+                    const layer2 = checkLayer2(
+                        userLat, userLng,
+                        data.lat, data.lng,
+                        data.heading
+                    );
+                    if (layer2 === 'skip') {
+                        showStatusMessage('✅ Emergency vehicle has already safely passed.');
+                        return;
+                    }
+
+                    // ── LAYER 3: Same Direction Alignment Filter Check ──
+                    const layer3 = checkLayer3(userHeading, data.heading);
+                    if (layer3 === 'skip') {
+                        showStatusMessage('❌ Opposite road flow track — Alert suppressed.');
+                        return;
+                    }
+
+                    // If it clears all conditional filters, pass to user viewport notification
+                    showAlert(dist, layer1);
+
+                } else {
+                    showAlert(dist, 'moving');
+                }
+
+            }, () => {
+                showAlert(null, 'unknown'); // Fallback fallback safety trigger
+            });
+
+        } else {
+            showAlert(null, 'unknown');
+        }
+    });
+
+    socket.on('route-error', (errorMessage) => {
+        if (locationInterval) clearInterval(locationInterval);
+        emergencyActive = false;
+        alert(`❌ Routing Error: ${errorMessage}`);
+    });
+
+    socket.on('emergency-stopped', () => {
+        clearAmbulanceFromMap();
+        hideAlert();
+        showStatusMessage('✅ Emergency has ended');
+        document.getElementById('amb-info').style.display = 'none';
+        routeCoords = [];
+    });
+}
+
+// ════════════════════════════════════════════════
+//  THE SMART FILTER ENGINES (LAYERS 1, 2, 3)
+// ════════════════════════════════════════════════
+function checkLayer1(userLat, userLng, accuracy) {
+    if (accuracy > 40) return 'skip';
+
+    if (userSpeed < 0.3) {
+        if (!stationaryStartTime) {
+            stationaryStartTime = Date.now();
+            stationaryStartPos  = { lat: userLat, lng: userLng };
+            return 'traffic'; 
+        }
+
+        const stoppedSec = (Date.now() - stationaryStartTime) / 1000;
+        const drift = calculateDistance(
+            stationaryStartPos.lat, stationaryStartPos.lng,
+            userLat, userLng
+        );
+
+        if (stoppedSec > 300 && drift < 10) return 'skip';
+        return 'traffic';
+    }
+
+    stationaryStartTime = null;
+    stationaryStartPos  = null;
+    return 'moving';
+}
+
+function checkLayer2(userLat, userLng, ambLat, ambLng, heading) {
+    if (heading === null || heading === undefined) return 'alert';
+
+    const dLat = userLat - ambLat;
+    const dLng = userLng - ambLng;
+
+    const headingRad = heading * Math.PI / 180;
+    const ambDirLat  = Math.cos(headingRad);
+    const ambDirLng  = Math.sin(headingRad);
+
+    const dot = (dLat * ambDirLat) + (dLng * ambDirLng);
+    return dot > 0 ? 'alert' : 'skip';
+}
+
+function checkLayer3(driverHeading, ambHeading) {
+    // If running static window configurations without structural tracking updates, default to alert for safety
+    if (driverHeading === null || driverHeading === undefined || 
+        ambHeading === null || ambHeading === undefined) {
+        return 'alert';
+    }
+
+    let deltaAngle = Math.abs(ambHeading - driverHeading);
+    if (deltaAngle > 180) {
+        deltaAngle = 360 - deltaAngle;
+    }
+
+    // Variance wider than 90 implies opposing navigation direction vectors
+    return deltaAngle <= 90 ? 'alert' : 'skip';
+}
+
+// ════════════════════════════════════════════════
+//  LIVE SENSOR METRICS COMPILATION
+// ════════════════════════════════════════════════
+function updateUserMetrics(userLat, userLng) {
+    const now = Date.now();
+    if (lastUserPosition && lastUserTime) {
+        const timeDiff  = (now - lastUserTime) / 1000;
+        const distMoved = calculateDistance(
+            lastUserPosition.lat, lastUserPosition.lng,
+            userLat, userLng
+        );
+        if (timeDiff > 0) {
+            userSpeed = distMoved / timeDiff;
+            
+            // Only capture directional heading variance if vehicle is actively displacing
+            if (distMoved > 1) {
+                userHeading = calculateHeading(
+                    lastUserPosition.lat, lastUserPosition.lng,
+                    userLat, userLng
+                );
+            }
+        }
+    }
+    lastUserPosition = { lat: userLat, lng: userLng };
+    lastUserTime     = now;
+}
+
+// ════════════════════════════════════════════════
+//  MAP RENDER OVERLAYS
+// ════════════════════════════════════════════════
+function updateAmbulanceOnMap(data) {
+    const latlng = [data.lat, data.lng];
+    routeCoords.push(latlng);
+
+    const ambulanceIcon = L.divIcon({
+        html: '🚑', className: '',
+        iconSize: [35, 35], iconAnchor: [17, 17]
+    });
+
+    if (ambulanceMarker) {
+        ambulanceMarker.setLatLng(latlng);
+    } else {
+        ambulanceMarker = L.marker(latlng, { icon: ambulanceIcon })
+            .addTo(map)
+            .bindPopup('🚑 Ambulance — Emergency Active')
+            .openPopup();
+    }
+
+    if (alertCircle) {
+        alertCircle.setLatLng(latlng);
+    } else {
+        alertCircle = L.circle(latlng, {
+            radius:      500,
+            color:       'red',
+            fillColor:   '#f03',
+            fillOpacity: 0.12,
+            dashArray:   '6'
+        }).addTo(map);
+    }
+
+    if (routeLine) map.removeLayer(routeLine);
+    if (routeCoords.length > 1) {
+        routeLine = L.polyline(routeCoords, {
+            color:     '#e94560',
+            weight:    4,
+            opacity:   0.7,
+            dashArray: '8 4'
+        }).addTo(map);
+    }
+
+    document.getElementById('amb-info').style.display = 'block';
+    document.getElementById('amb-destination').textContent = `📍 Destination: ${data.destination || 'Unknown'}`;
+    document.getElementById('amb-speed-display').textContent = `💨 Speed: ${data.speed ? data.speed.toFixed(1) + ' km/h' : 'Simulated'}`;
+    document.getElementById('amb-heading-display').textContent = `🧭 Heading: ${data.heading ? Math.round(data.heading) + '°' : '--'}`;
+
+    map.panTo(latlng);
+}
+
+function clearAmbulanceFromMap() {
+    if (ambulanceMarker) { map.removeLayer(ambulanceMarker); ambulanceMarker = null; }
+    if (alertCircle)     { map.removeLayer(alertCircle);     alertCircle     = null; }
+    if (routeLine)       { map.removeLayer(routeLine);       routeLine       = null; }
+}
+
+// ════════════════════════════════════════════════
+//  EMERGENCY INTERACTION HANDLERS
+// ════════════════════════════════════════════════
+function startEmergency() {
+    if (emergencyActive) return;
+    
+    const destinationInput = document.getElementById('destination').value.trim();
+    if (!destinationInput) {
+        alert("Please enter a destination target first.");
+        return;
+    }
+
+    emergencyActive = true;
+    routeCoords = []; 
+
+    // Request route mapping lines from backend geocoder gateway
+    socket.emit('request-real-route', {
+        start: [BHOPAL.lng, BHOPAL.lat], 
+        destinationName: destinationInput
+    });
+
+    // Receive processed coordinates arrays
+    socket.on('delivery-real-route', (coordsArray) => {
+        let stepIndex = 0;
+        
+        locationInterval = setInterval(() => {
+            if (stepIndex >= coordsArray.length) {
+                stopEmergency();
+                alert("🚑 Destination reached. Emergency trip terminated.");
+                return;
+            }
+
+            const currentPoint = coordsArray[stepIndex];
+            const nextPoint    = coordsArray[stepIndex + 1] || currentPoint;
+
+            // Generate spatial mathematical heading values based on real road curves
+            const heading = calculateHeading(currentPoint[1], currentPoint[0], nextPoint[1], nextPoint[0]);
+            const speed   = 45 + Math.random() * 15;
+
+            const data = {
+                lat: currentPoint[1], 
+                lng: currentPoint[0], 
+                heading: heading,
+                speed: speed,
+                destination: destinationInput
+            };
+
+            socket.emit('ambulance-location', data);
+            updateAmbulanceOnMap(data);
+
+            stepIndex++;
+        }, 2000); 
+    });
+
+    alert('🚨 Fetching active street routes from OpenRouteService Engine...');
+}
+
+function stopEmergency() {
+    emergencyActive = false;
+    if (locationInterval) clearInterval(locationInterval);
+    socket.emit('emergency-stop');
+    clearAmbulanceFromMap();
+    document.getElementById('amb-info').style.display = 'none';
+    routeCoords = [];
+}
+
+function toggleTestMode() {
+    testMode    = !testMode;
+    const btn   = document.getElementById('test-btn');
+    if (testMode) {
+        btn.textContent       = '🧪 Test Mode: ON';
+        btn.style.background  = '#4caf50';
+        showStatusMessage('✅ Test Mode active — bypassing layer checks.');
+    } else {
+        btn.textContent       = '🧪 Enable Test Mode';
+        btn.style.background  = '#ff9800';
+        showStatusMessage('Smart tracking layer filters deployed.');
+    }
+}
+
+// ════════════════════════════════════════════════
+//  NOTIFICATIONS & GRAPH MATRICES
+// ════════════════════════════════════════════════
+function showAlert(distanceMeters, situation) {
+    const banner     = document.getElementById('alert-banner');
+    const distDisp   = document.getElementById('distance-display');
+    const reasonDisp = document.getElementById('alert-reason');
+
+    banner.style.display = 'block';
+
+    if (distanceMeters && distanceMeters < 1000) {
+        distDisp.textContent = `📍 Distance: ${Math.round(distanceMeters)} meters`;
+    } else if (distanceMeters) {
+        distDisp.textContent = `📍 Distance: ${(distanceMeters / 1000).toFixed(1)} km`;
+    } else {
+        distDisp.textContent = '📍 Ambulance is nearby!';
+    }
+
+    if (situation === 'traffic') {
+        reasonDisp.textContent = '🚦 Traffic / red light jam verified — Stay alert!';
+    } else if (situation === 'moving') {
+        reasonDisp.textContent = '🚗 You are directly on path flow — Clear lane!';
+    } else {
+        reasonDisp.textContent = '⚠️ Give way immediately!';
+    }
+
+    playAlertSound();
+    setTimeout(hideAlert, 5000);
+}
+
+function hideAlert() {
+    document.getElementById('alert-banner').style.display = 'none';
+}
+
+function showStatusMessage(msg) {
+    const box         = document.getElementById('status-msg');
+    box.textContent   = msg;
+    box.style.display = 'block';
+    setTimeout(() => { box.style.display = 'none'; }, 3000);
+}
+
+function playAlertSound() {
+    try {
+        const audioCtx   = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioCtx.createOscillator();
+        const gainNode   = audioCtx.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.type = 'sine';
+
+        oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+        oscillator.frequency.setValueAtTime(600, audioCtx.currentTime + 0.3);
+        oscillator.frequency.setValueAtTime(800, audioCtx.currentTime + 0.6);
+        oscillator.frequency.setValueAtTime(600, audioCtx.currentTime + 0.9);
+
+        gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gainNode.gain.setValueAtTime(0,   audioCtx.currentTime + 1.2);
+
+        oscillator.start(audioCtx.currentTime);
+        oscillator.stop(audioCtx.currentTime + 1.2);
+    } catch(e) {
+        console.log('Audio tracking stream initialization bypassed:', e);
+    }
+}
+
+function calculateDistance(lat1, lon1, lat2, lon2) {
+    const R    = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a    =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) *
+        Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function calculateHeading(lat1, lng1, lat2, lng2) {
+    const dLng  = lng2 - lng1;
+    const dLat  = lat2 - lat1;
+    const angle = Math.atan2(dLng, dLat) * 180 / Math.PI;
+    return (angle + 360) % 360;
+}
+
+</script>
+</body>
+</html>
